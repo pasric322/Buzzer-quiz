@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BuzzArena P2P - Buzzer Interattivo</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- PeerJS per connessioni P2P -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    
+    <!-- QRCode.js per generare il QR Code -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    
+    <!-- Google Fonts: Inter & Space Grotesk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif'],
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 1s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'glow-gold': 'glowGold 1.5s ease-in-out infinite alternate',
+                        'pop-in': 'popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+                        'flash-bg': 'flashBg 0.6s ease-out',
+                    },
+                    keyframes: {
+                        glowGold: {
+                            '0%': { boxShadow: '0 0 15px rgba(250, 204, 21, 0.4), inset 0 0 15px rgba(250, 204, 21, 0.2)' },
+                            '100%': { boxShadow: '0 0 40px rgba(250, 204, 21, 0.85), inset 0 0 25px rgba(250, 204, 21, 0.4)' },
+                        },
+                        popIn: {
+                            '0%': { opacity: '0', transform: 'scale(0.85) translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+                        },
+                        flashBg: {
+                            '0%': { backgroundColor: 'rgba(250, 204, 21, 0.35)' },
+                            '100%': { backgroundColor: 'transparent' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Stili personalizzati per il tema Game Show & Pulsante 3D */
+        body {
+            background-color: #070b14;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.12) 0%, transparent 40%),
+                radial-gradient(circle at 85% 85%, rgba(250, 204, 21, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 0.9) 0%, #070b14 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Pulsante Buzzer 3D */
+        .buzzer-wrapper {
+            perspective: 800px;
+            touch-action: manipulation;
+        }
+
+        .buzzer-btn {
+            position: relative;
+            width: min(76vw, 290px);
+            height: min(76vw, 290px);
+            border-radius: 50%;
+            border: 8px solid rgba(255, 255, 255, 0.15);
+            background: radial-gradient(circle at 35% 30%, var(--btn-light, #ef4444), var(--btn-dark, #991b1b));
+            box-shadow: 
+                0 16px 0 var(--btn-shadow, #450a0a),
+                0 25px 40px rgba(0, 0, 0, 0.6),
+                inset 0 8px 16px rgba(255, 255, 255, 0.35),
+                inset 0 -10px 20px rgba(0, 0, 0, 0.35);
+            transition: transform 0.07s ease, box-shadow 0.07s ease, filter 0.15s ease;
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-select: none;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .buzzer-btn:hover:not(:disabled) {
+            filter: brightness(1.08);
+        }
+
+        .buzzer-btn:active:not(:disabled),
+        .buzzer-btn.pressed {
+            transform: translateY(12px);
+            box-shadow: 
+                0 4px 0 var(--btn-shadow, #450a0a),
+                0 10px 20px rgba(0, 0, 0, 0.5),
+                inset 0 8px 16px rgba(255, 255, 255, 0.25),
+                inset 0 -6px 12px rgba(0, 0, 0, 0.4);
+        }
+
+        .buzzer-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+            transform: translateY(8px);
+            box-shadow: 
+                0 6px 0 var(--btn-shadow, #1e293b),
+                0 12px 24px rgba(0, 0, 0, 0.4);
+            filter: saturate(0.45);
+        }
+
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+
+        /* Scrollbar elegante */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.5); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.8); }
+
+        #qrcode img, #qrcode canvas {
+            margin: 0 auto;
+            border-radius: 12px;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased selection:bg-amber-400 selection:text-slate-900">
+
+    <!-- Contenitore Toast Notifiche -->
+    <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Header Globale Compatto -->
+    <header class="w-full border-b border-slate-800/80 bg-slate-950/60 backdrop-blur-md sticky top-0 z-40">
+        <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <button onclick="app.goHome()" class="flex items-center gap-2.5 text-left group focus:outline-none">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center shadow-lg shadow-amber-500/20 group-hover:scale-105 transition">
+                    <svg class="w-5 h-5 text-slate-950" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 2a1 1 0 0 1 1 1v1.07A7.002 7.002 0 0 1 19 11v4l1.707 1.707A1 1 0 0 1 20 18.414V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-.586a1 1 0 0 1 .293-.707L6 15v-4a7.002 7.002 0 0 1 6-6.93V3a1 1 0 0 1 1-1zm-2 19a2 2 0 1 0 4 0h-4z"/>
+                    </svg>
+                </div>
+                <div>
+                    <span class="font-display font-extrabold text-lg tracking-tight bg-gradient-to-r from-white via-amber-200 to-sky-300 bg-clip-text text-transparent">
+                        BuzzArena P2P
+                    </span>
+                </div>
+            </button>
+
+            <!-- Badge Stato Connessione -->
+            <div id="connection-badge" class="hidden items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border bg-slate-900/90 border-slate-700 text-slate-300">
+                <span id="connection-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+                <span id="connection-text">Pronto</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-6xl mx-auto px-4 py-6 sm:py-8">
+
+        <!-- ============================================== -->
+        <!-- VISTA 1: HOME / SCELTA DEL RUOLO               -->
+        <!-- ============================================== -->
+        <section id="view-home" class="max-w-4xl mx-auto animate-pop-in">
+            <div class="text-center mb-8 sm:mb-10">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/10 text-sky-300 border border-sky-500/20 mb-4">
+                    ⚡ Peer-to-Peer in tempo reale • Nessun server esterno
+                </span>
+                <h1 class="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-white mb-3">
+                    Chi è il più veloce al <span class="text-amber-400">Buzzer</span>?
+                </h1>
+                <p class="text-slate-400 text-sm sm:text-base max-w-2xl mx-auto">
+                    Collega i telefoni in pochi secondi scansionando il QR Code. Scegli un suono divertente o classico e scopri chi si prenota per primo al millisecondo!
+                </p>
+            </div>
+
+            <!-- Griglia 3 Ruoli -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+                
+                <!-- Card HOST -->
+                <div class="glass-panel rounded-2xl p-6 flex flex-col justify-between hover:border-amber-400/50 transition group">
+                    <div>
+                        <div class="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center text-2xl mb-4 border border-amber-500/25 group-hover:scale-110 transition">
+                            🎛️
+                        </div>
+                        <h2 class="font-display text-xl font-bold text-white mb-2">Host / Regia</h2>
+                        <p class="text-sm text-slate-400 mb-6">
+                            Crea una nuova stanza sullo schermo principale, mostra il QR Code, gestisci i turni e riproduci i suoni dei giocatori.
+                        </p>
+                    </div>
+                    <button onclick="app.startHost()" class="w-full py-3.5 px-4 rounded-xl font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-yellow-300 hover:from-amber-300 hover:to-yellow-200 shadow-lg shadow-amber-500/20 active:scale-95 transition">
+                        Crea Stanza
+                    </button>
+                </div>
+
+                <!-- Card GIOCATORE -->
+                <div class="glass-panel rounded-2xl p-6 flex flex-col justify-between border-sky-500/30 hover:border-sky-400/60 transition group">
+                    <div>
+                        <div class="w-12 h-12 rounded-2xl bg-sky-500/15 text-sky-400 flex items-center justify-center text-2xl mb-4 border border-sky-500/25 group-hover:scale-110 transition">
+                            🔴
+                        </div>
+                        <h2 class="font-display text-xl font-bold text-white mb-2">Giocatore / Squadra</h2>
+                        <p class="text-sm text-slate-400 mb-6">
+                            Entra con il tuo nome o squadra, personalizza colore e suono del buzzer e preparati a schiacciare!
+                        </p>
+                    </div>
+                    <button onclick="app.showView('view-player-setup')" class="w-full py-3.5 px-4 rounded-xl font-bold text-white bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 shadow-lg shadow-sky-500/25 active:scale-95 transition">
+                        Partecipa
+                    </button>
+                </div>
+
+                <!-- Card SPETTATORE -->
+                <div class="glass-panel rounded-2xl p-6 flex flex-col justify-between hover:border-emerald-400/50 transition group">
+                    <div>
+                        <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-2xl mb-4 border border-emerald-500/25 group-hover:scale-110 transition">
+                            👀
+                        </div>
+                        <h2 class="font-display text-xl font-bold text-white mb-2">Spettatore</h2>
+                        <p class="text-sm text-slate-400 mb-6">
+                            Guarda la classifica delle prenotazioni in tempo reale, i colori e il distacco in millisecondi senza il pulsante buzzer.
+                        </p>
+                    </div>
+                    <button onclick="app.showView('view-spectator-setup')" class="w-full py-3.5 px-4 rounded-xl font-bold text-slate-950 bg-gradient-to-r from-emerald-400 to-teal-300 hover:from-emerald-300 hover:to-teal-200 shadow-lg shadow-emerald-500/20 active:scale-95 transition">
+                        Guarda Live
+                    </button>
+                </div>
+            </div>
+
+            <!-- Anteprima rapida Libreria Suoni -->
+            <div class="mt-8 glass-panel rounded-2xl p-5 text-center">
+                <p class="text-xs uppercase tracking-widest text-slate-400 font-bold mb-3">🔊 Prova alcuni suoni della nostra libreria Web Audio</p>
+                <div class="flex flex-wrap justify-center gap-2" id="home-sound-preview"></div>
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- VISTA 2: SETUP GIOCATORE                       -->
+        <!-- ============================================== -->
+        <section id="view-player-setup" class="hidden max-w-lg mx-auto animate-pop-in">
+            <div class="glass-panel rounded-3xl p-6 sm:p-8 shadow-2xl">
+                <div class="flex items-center justify-between mb-6">
+                    <div>
+                        <h2 class="font-display text-2xl font-bold text-white">Entra in Arena</h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Personalizza il tuo buzzer prima di collegarti</p>
+                    </div>
+                    <button onclick="app.goHome()" class="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-800 transition text-sm">
+                        ← Indietro
+                    </button>
+                </div>
+
+                <form onsubmit="app.joinAsPlayer(event)" class="space-y-5">
+                    <!-- Codice Stanza -->
+                    <div>
+                        <label for="player-room-code" class="block text-sm font-semibold text-slate-200 mb-1.5">Codice Stanza *</label>
+                        <input id="player-room-code" type="text" maxlength="6" required placeholder="es. AB12C"
+                            class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-white font-display text-xl tracking-[0.2em] uppercase text-center focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 placeholder:tracking-normal placeholder:text-slate-500 placeholder:text-base">
+                    </div>
+
+                    <!-- Nome / Squadra -->
+                    <div>
+                        <label for="player-name" class="block text-sm font-semibold text-slate-200 mb-1.5">Nome o Nome Squadra *</label>
+                        <input id="player-name" type="text" maxlength="22" required placeholder="es. I Fulmini, Marco..."
+                            class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-white font-medium focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 placeholder:text-slate-500">
+                    </div>
+
+                    <!-- Scelta Avatar -->
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-200 mb-2">Scegli Avatar</label>
+                        <div id="avatar-picker" class="grid grid-cols-6 gap-2"></div>
+                    </div>
+
+                    <!-- Scelta Colore -->
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-200 mb-2">Colore del Buzzer</label>
+                        <div id="color-picker" class="grid grid-cols-6 gap-2"></div>
+                    </div>
+
+                    <!-- Scelta Suono -->
+                    <div>
+                        <label for="player-sound" class="block text-sm font-semibold text-slate-200 mb-1.5">Suono del Buzzer</label>
+                        <div class="flex gap-2">
+                            <select id="player-sound" class="flex-1 px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-white font-medium focus:outline-none focus:ring-2 focus:ring-sky-500"></select>
+                            <button type="button" onclick="soundEngine.play(document.getElementById('player-sound').value)"
+                                class="px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-400 font-semibold text-sm whitespace-nowrap active:scale-95 transition flex items-center gap-1.5">
+                                <span>🔊</span> Prova
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full py-4 rounded-xl font-bold text-lg text-white bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 shadow-lg shadow-sky-500/25 active:scale-95 transition mt-2">
+                        Connettiti e Gioca →
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- VISTA 3: SETUP SPETTATORE                      -->
+        <!-- ============================================== -->
+        <section id="view-spectator-setup" class="hidden max-w-md mx-auto animate-pop-in">
+            <div class="glass-panel rounded-3xl p-6 sm:p-8 shadow-2xl">
+                <div class="flex items-center justify-between mb-6">
+                    <div>
+                        <h2 class="font-display text-2xl font-bold text-white">Modalità Spettatore</h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Segui in diretta chi si prenota per primo</p>
+                    </div>
+                    <button onclick="app.goHome()" class="text-slate-400 hover:text-white p-2 rounded-lg hover:bg-slate-800 transition text-sm">
+                        ← Indietro
+                    </button>
+                </div>
+
+                <form onsubmit="app.joinAsSpectator(event)" class="space-y-5">
+                    <div>
+                        <label for="spectator-room-code" class="block text-sm font-semibold text-slate-200 mb-1.5">Codice Stanza *</label>
+                        <input id="spectator-room-code" type="text" maxlength="6" required placeholder="es. AB12C"
+                            class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-white font-display text-xl tracking-[0.2em] uppercase text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder:tracking-normal placeholder:text-slate-500 placeholder:text-base">
+                    </div>
+                    <div>
+                        <label for="spectator-name" class="block text-sm font-semibold text-slate-200 mb-1.5">Tuo Nome (opzionale)</label>
+                        <input id="spectator-name" type="text" maxlength="20" placeholder="Spettatore"
+                            class="w-full px-4 py-3 rounded-xl bg-slate-900/90 border border-slate-700 text-white font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500 placeholder:text-slate-500">
+                    </div>
+                    <button type="submit" class="w-full py-4 rounded-xl font-bold text-lg text-slate-950 bg-gradient-to-r from-emerald-400 to-teal-300 hover:from-emerald-300 hover:to-teal-200 shadow-lg shadow-emerald-500/20 active:scale-95 transition">
+                        Entra come Spettatore 👀
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- VISTA 4: HOST / REGIA                          -->
+        <!-- ============================================== -->
+        <section id="view-host" class="hidden space-y-6 animate-pop-in">
+            <!-- Barra superiore info stanza + controlli -->
+            <div class="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-4">
+                    <div>
+                        <span class="text-[11px] uppercase tracking-widest text-slate-400 font-bold block">Codice Stanza</span>
+                        <div class="flex items-center gap-2">
+                            <span id="host-room-code" class="font-display text-3xl sm:text-4xl font-extrabold tracking-widest text-amber-400">----</span>
+                            <button onclick="app.copyRoomLink()" title="Copia link invito" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 transition active:scale-95">
+                                📋
+                            </button>
+                        </div>
+                    </div>
+                    <div class="h-10 w-px bg-slate-700 hidden sm:block"></div>
+                    <div class="flex items-center gap-2">
+                        <span id="host-status-pill" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                            🟢 Buzzer Aperto
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Controlli Regia -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="btn-host-mute" onclick="app.toggleHostMute()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-semibold text-sm flex items-center gap-1.5 transition active:scale-95">
+                        <span id="host-mute-icon">🔊</span> <span id="host-mute-label">Audio ON</span>
+                    </button>
+                    <button id="btn-host-lock" onclick="app.hostToggleLock()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 font-semibold text-sm transition active:scale-95">
+                        🔒 Blocca Buzzer
+                    </button>
+                    <button onclick="app.hostResetRound()" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-amber-500/20 transition active:scale-95">
+                        ↻ Reset Buzzer
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Colonna Principale: Vincitore + Classifica Prenotazioni -->
+                <div class="lg:col-span-8 space-y-5">
+                    <!-- Banner PRIMO / Stato Round -->
+                    <div id="host-winner-card" class="glass-panel rounded-3xl p-6 sm:p-8 text-center transition-all min-h-[190px] flex flex-col items-center justify-center">
+                        <div class="text-4xl mb-2 opacity-60">⏳</div>
+                        <h3 class="font-display text-2xl font-bold text-slate-300">In attesa della prima prenotazione...</h3>
+                        <p class="text-sm text-slate-500 mt-1">I giocatori possono premere il buzzer dal loro telefono</p>
+                    </div>
+
+                    <!-- Lista Ordinata Prenotati -->
+                    <div class="glass-panel rounded-2xl p-5">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-display text-lg font-bold text-white flex items-center gap-2">
+                                🏆 Ordine di Prenotazione
+                            </h3>
+                            <span id="host-buzz-count" class="text-xs font-semibold text-slate-400 bg-slate-800 px-2.5 py-1 rounded-full">0 prenotati</span>
+                        </div>
+                        <div id="host-buzz-list" class="space-y-2.5">
+                            <p class="text-sm text-slate-500 text-center py-6">Nessun giocatore si è ancora prenotato in questo round.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Colonna Laterale: QR Code + Giocatori Connessi -->
+                <div class="lg:col-span-4 space-y-5">
+                    <!-- QR Code Box -->
+                    <div class="glass-panel rounded-2xl p-5 text-center">
+                        <h3 class="font-display text-sm font-bold uppercase tracking-wider text-slate-300 mb-3">Scansiona per Entrare</h3>
+                        <div class="bg-white p-3 rounded-2xl inline-block shadow-xl mb-3">
+                            <div id="qrcode"></div>
+                        </div>
+                        <p id="host-share-url" class="text-[11px] text-slate-400 break-all bg-slate-900/80 p-2 rounded-lg border border-slate-800 select-all"></p>
+                    </div>
+
+                    <!-- Lista Giocatori Connessi -->
+                    <div class="glass-panel rounded-2xl p-5">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="font-display text-sm font-bold uppercase tracking-wider text-slate-300">Giocatori Connessi</h3>
+                            <span id="host-player-count" class="text-xs font-bold text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded-full">0</span>
+                        </div>
+                        <div id="host-players-list" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                            <p class="text-xs text-slate-500 text-center py-4">In attesa di giocatori...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- VISTA 5: GIOCATORE (BUZZER GRANDE 3D)          -->
+        <!-- ============================================== -->
+        <section id="view-player" class="hidden max-w-md mx-auto flex flex-col items-center justify-between min-h-[76vh] animate-pop-in">
+            <!-- Header Giocatore -->
+            <div class="w-full glass-panel rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div id="player-badge-avatar" class="w-10 h-10 rounded-xl flex items-center justify-center text-xl shadow-md flex-shrink-0">
+                        ⚡
+                    </div>
+                    <div class="min-w-0">
+                        <p id="player-badge-name" class="font-bold text-white truncate text-sm sm:text-base">Giocatore</p>
+                        <p class="text-xs text-slate-400">Stanza: <span id="player-badge-room" class="font-display font-bold text-amber-400">----</span></p>
+                    </div>
+                </div>
+                <button onclick="soundEngine.play(app.state.me.sound)" title="Prova suono" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-600 text-sm transition active:scale-95">
+                    🔊
+                </button>
+            </div>
+
+            <!-- Area Centrale: Stato + Pulsante Buzzer 3D -->
+            <div class="flex flex-col items-center justify-center my-6 w-full text-center">
+                <div id="player-status-banner" class="mb-6 px-5 py-2.5 rounded-2xl text-sm font-bold border bg-emerald-500/15 text-emerald-300 border-emerald-500/30 transition-all min-h-[44px] flex items-center justify-center">
+                    Pronto! Tocca per prenotarti
+                </div>
+
+                <div class="buzzer-wrapper my-2">
+                    <button id="big-buzzer-btn" class="buzzer-btn" aria-label="Premi Buzzer">
+                        <span id="buzzer-btn-emoji" class="text-5xl sm:text-6xl mb-1 drop-shadow-md">⚡</span>
+                        <span id="buzzer-btn-label" class="font-display text-3xl sm:text-4xl font-extrabold text-white tracking-wider drop-shadow-md">BUZZ!</span>
+                    </button>
+                </div>
+
+                <p id="player-sound-label" class="mt-6 text-xs text-slate-400 font-medium"></p>
+            </div>
+
+            <!-- Mini Classifica Live sul telefono del giocatore -->
+            <div class="w-full glass-panel rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-2.5">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Classifica Round</span>
+                    <span id="player-round-count" class="text-[11px] font-semibold text-slate-400">0 prenotati</span>
+                </div>
+                <div id="player-buzz-list" class="space-y-1.5 max-h-40 overflow-y-auto">
+                    <p class="text-xs text-slate-500 text-center py-2">Nessuno si è ancora prenotato.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- VISTA 6: SPETTATORE LIVE                       -->
+        <!-- ============================================== -->
+        <section id="view-spectator" class="hidden max-w-3xl mx-auto space-y-5 animate-pop-in">
+            <div class="glass-panel rounded-2xl p-4 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 flex items-center justify-center text-xl">
+                        👀
+                    </div>
+                    <div>
+                        <p class="font-bold text-white text-sm sm:text-base">Modalità Spettatore</p>
+                        <p class="text-xs text-slate-400">Stanza: <span id="spectator-badge-room" class="font-display font-bold text-emerald-400">----</span></p>
+                    </div>
+                </div>
+                <span id="spectator-status-pill" class="px-3 py-1 rounded-full text-xs font-bold uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                    Buzzer Aperto
+                </span>
+            </div>
+
+            <!-- Banner Vincitore Spettatore -->
+            <div id="spectator-winner-card" class="glass-panel rounded-3xl p-6 sm:p-8 text-center min-h-[190px] flex flex-col items-center justify-center">
+                <div class="text-4xl mb-2 opacity-60">⏳</div>
+                <h3 class="font-display text-2xl font-bold text-slate-300">In attesa del primo buzzer...</h3>
+            </div>
+
+            <!-- Classifica Completa -->
+            <div class="glass-panel rounded-2xl p-5">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="font-display text-lg font-bold text-white">🏆 Classifica Live</h3>
+                    <span id="spectator-buzz-count" class="text-xs font-semibold text-slate-400 bg-slate-800 px-2.5 py-1 rounded-full">0 prenotati</span>
+                </div>
+                <div id="spectator-buzz-list" class="space-y-2.5">
+                    <p class="text-sm text-slate-500 text-center py-6">In attesa di prenotazioni...</p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ============================================== -->
+    <!-- LOGICA APPLICATIVA (Audio, PeerJS, UI)         -->
+    <!-- ============================================== -->
+    <script>
+        /* -------------------------------------------------------
+         * 1. COSTANTI & CATALOGO SUONI / COLORI / AVATAR
+         * ------------------------------------------------------- */
+        const SOUNDS = [
+            // Classici
+            { id: 'quiz_bell',   group: 'Classici',    label: '🔔 Campanello Quiz' },
+            { id: 'error_buzz',  group: 'Classici',    label: '❌ Buzzer Errore (Bzzzt!)' },
+            { id: 'airhorn',     group: 'Classici',    label: '📯 Tromba / Airhorn' },
+            { id: 'ding_dong',   group: 'Classici',    label: '🎵 Ding-Dong' },
+            // Divertenti
+            { id: 'duck',        group: 'Divertenti',  label: '🦆 Paperella / Squeak' },
+            { id: 'laser',       group: 'Divertenti',  label: '🔫 Laser Sci-Fi' },
+            { id: 'boing',       group: 'Divertenti',  label: '🌀 Molla / Boing' },
+            { id: 'clown',       group: 'Divertenti',  label: '🤡 Clacson Clown' },
+            { id: 'ufo',         group: 'Divertenti',  label: '🛸 UFO / Alieno' },
+            { id: 'tada',        group: 'Divertenti',  label: '🎉 Tada! / Fanfara' },
+        ];
+
+        const COLORS = [
+            { name: 'Rosso',    light: '#f87171', dark: '#dc2626', shadow: '#7f1d1d', hex: '#ef4444' },
+            { name: 'Blu',      light: '#60a5fa', dark: '#2563eb', shadow: '#1e3a8a', hex: '#3b82f6' },
+            { name: 'Verde',    light: '#4ade80', dark: '#16a34a', shadow: '#14532d', hex: '#22c55e' },
+            { name: 'Giallo',   light: '#facc15', dark: '#ca8a04', shadow: '#713f12', hex: '#eab308' },
+            { name: 'Viola',    light: '#c084fc', dark: '#9333ea', shadow: '#581c87', hex: '#a855f7' },
+            { name: 'Arancio',  light: '#fb923c', dark: '#ea580c', shadow: '#7c2d12', hex: '#f97316' },
+        ];
+
+        const AVATARS = ['⚡', '🔥', '🦁', '🚀', '🎯', '👾', '🦊', '🐉', '⭐', '🎸', '🍕', '🏆'];
+
+        const PEER_PREFIX = 'buzzarena-p2p-';
+
+        /* -------------------------------------------------------
+         * 2. MOTORE AUDIO WEB AUDIO API (100% Sintetizzato)
+         * ------------------------------------------------------- */
+        const soundEngine = {
+            ctx: null,
+            ensureContext() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+                return this.ctx;
+            },
+            play(soundId) {
+                try {
+                    const ctx = this.ensureContext();
+                    if (!ctx) return;
+                    const now = ctx.currentTime;
+
+                    switch (soundId) {
+                        case 'quiz_bell': {
+                            // Campanello brillante metallico
+                            [1046.5, 2093, 3136].forEach((freq, i) => {
+                                const osc = ctx.createOscillator();
+                                const gain = ctx.createGain();
+                                osc.type = i === 0 ? 'sine' : 'triangle';
+                                osc.frequency.setValueAtTime(freq, now);
+                                gain.gain.setValueAtTime(i === 0 ? 0.45 : 0.15, now);
+                                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9 - i * 0.15);
+                                osc.connect(gain); gain.connect(ctx.destination);
+                                osc.start(now); osc.stop(now + 1.0);
+                            });
+                            break;
+                        }
+                        case 'error_buzz': {
+                            // Doppio buzzer a dente di sega
+                            [145, 138].forEach((freq) => {
+                                const osc = ctx.createOscillator();
+                                const gain = ctx.createGain();
+                                osc.type = 'sawtooth';
+                                osc.frequency.setValueAtTime(freq, now);
+                                gain.gain.setValueAtTime(0.28, now);
+                                gain.gain.setValueAtTime(0.28, now + 0.45);
+                                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+                                osc.connect(gain); gain.connect(ctx.destination);
+                                osc.start(now); osc.stop(now + 0.62);
+                            });
+                            break;
+                        }
+                        case 'airhorn': {
+                            // Tromba da stadio multi-oscillatore
+                            [440, 443, 554, 659].forEach((freq) => {
+                                const osc = ctx.createOscillator();
+                                const gain = ctx.createGain();
+                                osc.type = 'sawtooth';
+                                osc.frequency.setValueAtTime(freq, now);
+                                gain.gain.setValueAtTime(0.14, now);
+                                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+                                osc.connect(gain); gain.connect(ctx.destination);
+                                osc.start(now); osc.stop(now + 0.8);
+                            });
+                            break;
+                        }
+                        case 'ding_dong': {
+                            // Due note classiche
+                            const playTone = (freq, start, dur) => {
+                                const osc = ctx.createOscillator();
+                                const gain = ctx.createGain();
+                                osc.type = 'sine';
+                                osc.frequency.setValueAtTime(freq, start);
+                                gain.gain.setValueAtTime(0.4, start);
+                                gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+                                osc.connect(gain); gain.connect(ctx.destination);
+                                osc.start(start); osc.stop(start + dur);
+                            };
+                            playTone(659.25, now, 0.45);
+                            playTone(523.25, now + 0.28, 0.65);
+                            break;
+                        }
+                        case 'duck': {
+                            // Paperella squeak comica
+                            const osc = ctx.createOscillator();
+                            const gain = ctx.createGain();
+                            osc.type = 'sawtooth';
+                            osc.frequency.setValueAtTime(520, now);
+                            osc.frequency.exponentialRampToValueAtTime(980, now + 0.08);
+                            osc.frequency.exponentialRampToValueAtTime(420, now + 0.22);
+                            const filter = ctx.createBiquadFilter();
+                            filter.type = 'bandpass';
+                            filter.frequency.setValueAtTime(1100, now);
+                            filter.Q.value = 3;
+                            gain.gain.setValueAtTime(0.35, now);
+                            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+                            osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+                            osc.start(now); osc.stop(now + 0.28);
+                            break;
+                        }
+                        case 'laser': {
+                            // Laser sci-fi discendente
+                            const osc = ctx.createOscillator();
+                            const gain = ctx.createGain();
+                            osc.type = 'sawtooth';
+                            osc.frequency.setValueAtTime(1600, now);
+                            osc.frequency.exponentialRampToValueAtTime(140, now + 0.35);
+                            gain.gain.setValueAtTime(0.3, now);
+                            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+                            osc.connect(gain); gain.connect(ctx.destination);
+                            osc.start(now); osc.stop(now + 0.4);
+                            break;
+                        }
+                        case 'boing': {
+                            // Molla elastica
+                            const osc = ctx.createOscillator();
+                            const lfo = ctx.createOscillator();
+                            const lfoGain = ctx.createGain();
+                            const gain = ctx.createGain();
+                            osc.type = 'sine';
+                            osc.frequency.setValueAtTime(180, now);
+                            osc.frequency.exponentialRampToValueAtTime(520, now + 0.45);
+                            lfo.frequency.setValueAtTime(16, now);
+                            lfoGain.gain.setValueAtTime(90, now);
+                            lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+                            gain.gain.setValueAtTime(0.4, now);
+                            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+                            osc.connect(gain); gain.connect(ctx.destination);
+                            osc.start(now); lfo.start(now);
+                            osc.stop(now + 0.62); lfo.stop(now + 0.62);
+                            break;
+                        }
+                        case 'clown': {
+                            // Doppio honk clown
+                            const honk = (start) => {
+                                const osc = ctx.createOscillator();
+                                const filter = ctx.createBiquadFilter();
+                                const gain = ctx.createGain();
+                                osc.type = 'square';
+                                osc.frequency.setValueAtTime(340, start);
+                                osc.frequency.linearRampToValueAtTime(390, start + 0.14);
+                                filter.type = 'bandpass';
+                                filter.frequency.value = 800;
+                                gain.gain.setValueAtTime(0.28, start);
+                                gain.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
+                                osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+                                osc.start(start); osc.stop(start + 0.2);
+                            };
+                            honk(now);
+                            honk(now + 0.22);
+                            break;
+                        }
+                        case 'ufo': {
+                            // UFO / Alieno vibrante
+                            const osc = ctx.createOscillator();
+                            const lfo = ctx.createOscillator();
+                            const lfoGain = ctx.createGain();
+                            const gain = ctx.createGain();
+                            osc.type = 'sine';
+                            osc.frequency.setValueAtTime(600, now);
+                            osc.frequency.linearRampToValueAtTime(1150, now + 0.6);
+                            lfo.frequency.setValueAtTime(12, now);
+                            lfoGain.gain.setValueAtTime(140, now);
+                            lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+                            gain.gain.setValueAtTime(0.28, now);
+                            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+                            osc.connect(gain); gain.connect(ctx.destination);
+                            osc.start(now); lfo.start(now);
+                            osc.stop(now + 0.68); lfo.stop(now + 0.68);
+                            break;
+                        }
+                        case 'tada': {
+                            // Fanfara Tada!
+                            [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+                                const osc = ctx.createOscillator();
+                                const gain = ctx.createGain();
+                                osc.type = 'triangle';
+                                const start = now + i * 0.08;
+                                osc.frequency.setValueAtTime(freq, start);
+                                gain.gain.setValueAtTime(0.32, start);
+                                gain.gain.exponentialRampToValueAtTime(0.001, start + 0.55);
+                                osc.connect(gain); gain.connect(ctx.destination);
+                                osc.start(start); osc.stop(start + 0.6);
+                            });
+                            break;
+                        }
+                    }
+                } catch (e) {
+                    console.warn('Errore Audio API:', e);
+                }
+            }
+        };
+
+        /* -------------------------------------------------------
+         * 3. STATO & LOGICA APPLICATIVA (app)
+         * ------------------------------------------------------- */
+        const app = {
+            peer: null,
+            role: null, // 'host' | 'player' | 'spectator'
+            roomCode: '',
+            hostConn: null,
+            connections: new Map(), // peerId -> DataConnection (solo Host)
+            hostMute: false,
+
+            state: {
+                locked: false,
+                firstBuzzTime: null,
+                players: {}, // peerId -> { id, name, color, avatar, sound }
+                buzzes: [],  // [{ peerId, name, color, avatar, sound, time, deltaMs }]
+                me: {
+                    name: '',
+                    avatar: AVATARS[0],
+                    color: COLORS[0],
+                    sound: SOUNDS[0].id
+                }
+            },
+
+            /* Inizializzazione UI iniziale */
+            init() {
+                this.renderPickers();
+                this.renderHomeSoundPreview();
+                this.bindBuzzerEvents();
+
+                // Precompila codice stanza se presente in URL (?room=XXXX)
+                const params = new URLSearchParams(window.location.search);
+                const roomParam = params.get('room');
+                if (roomParam) {
+                    const cleanCode = roomParam.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+                    document.getElementById('player-room-code').value = cleanCode;
+                    document.getElementById('spectator-room-code').value = cleanCode;
+                    this.showView('view-player-setup');
+                    this.toast(`Stanza ${cleanCode} rilevata! Inserisci il tuo nome per entrare.`, 'info');
+                }
+            },
+
+            renderPickers() {
+                // Avatar picker
+                const avatarBox = document.getElementById('avatar-picker');
+                avatarBox.innerHTML = AVATARS.map((av, idx) => `
+                    <button type="button" onclick="app.selectAvatar(${idx})" data-av-idx="${idx}"
+                        class="av-btn h-11 rounded-xl text-xl flex items-center justify-center border transition ${idx === 0 ? 'bg-sky-500/25 border-sky-400 scale-105' : 'bg-slate-900 border-slate-700 hover:border-slate-500'}">
+                        ${av}
+                    </button>
+                `).join('');
+
+                // Color picker
+                const colorBox = document.getElementById('color-picker');
+                colorBox.innerHTML = COLORS.map((c, idx) => `
+                    <button type="button" onclick="app.selectColor(${idx})" data-col-idx="${idx}" title="${c.name}"
+                        style="background:${c.hex}"
+                        class="col-btn h-10 rounded-xl border-2 transition ${idx === 0 ? 'border-white scale-110 shadow-lg' : 'border-transparent opacity-80 hover:opacity-100'}">
+                    </button>
+                `).join('');
+
+                // Sound select
+                const soundSel = document.getElementById('player-sound');
+                const classici = SOUNDS.filter(s => s.group === 'Classici');
+                const divertenti = SOUNDS.filter(s => s.group === 'Divertenti');
+                soundSel.innerHTML = `
+                    <optgroup label="Suoni Classici">
+                        ${classici.map(s => `<option value="${s.id}">${s.label}</option>`).join('')}
+                    </optgroup>
+                    <optgroup label="Suoni Divertenti">
+                        ${divertenti.map(s => `<option value="${s.id}">${s.label}</option>`).join('')}
+                    </optgroup>
+                `;
+            },
+
+            renderHomeSoundPreview() {
+                const container = document.getElementById('home-sound-preview');
+                container.innerHTML = SOUNDS.map(s => `
+                    <button type="button" onclick="soundEngine.play('${s.id}')"
+                        class="px-3 py-1.5 rounded-full text-xs font-medium bg-slate-800/90 hover:bg-slate-700 border border-slate-700 text-slate-200 transition active:scale-95">
+                        ${s.label}
+                    </button>
+                `).join('');
+            },
+
+            selectAvatar(idx) {
+                this.state.me.avatar = AVATARS[idx];
+                document.querySelectorAll('.av-btn').forEach((btn, i) => {
+                    btn.className = `av-btn h-11 rounded-xl text-xl flex items-center justify-center border transition ${i === idx ? 'bg-sky-500/25 border-sky-400 scale-105' : 'bg-slate-900 border-slate-700 hover:border-slate-500'}`;
+                });
+            },
+
+            selectColor(idx) {
+                this.state.me.color = COLORS[idx];
+                document.querySelectorAll('.col-btn').forEach((btn, i) => {
+                    btn.className = `col-btn h-10 rounded-xl border-2 transition ${i === idx ? 'border-white scale-110 shadow-lg' : 'border-transparent opacity-80 hover:opacity-100'}`;
+                });
+            },
+
+            showView(viewId) {
+                ['view-home', 'view-player-setup', 'view-spectator-setup', 'view-host', 'view-player', 'view-spectator'].forEach(id => {
+                    document.getElementById(id).classList.add('hidden');
+                });
+                document.getElementById(viewId).classList.remove('hidden');
+            },
+
+            goHome() {
+                if (this.peer) {
+                    try { this.peer.destroy(); } catch {}
+                    this.peer = null;
+                }
+                this.connections.clear();
+                this.hostConn = null;
+                this.role = null;
+                this.setConnectionStatus('idle', 'Pronto', false);
+                this.showView('view-home');
+            },
+
+            setConnectionStatus(type, text, show = true) {
+                const badge = document.getElementById('connection-badge');
+                const dot = document.getElementById('connection-dot');
+                const label = document.getElementById('connection-text');
+                badge.classList.toggle('hidden', !show);
+                badge.classList.toggle('flex', show);
+                label.textContent = text;
+                dot.className = 'w-2 h-2 rounded-full ' + (
+                    type === 'connected' ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]' :
+                    type === 'connecting' ? 'bg-amber-400 animate-pulse' :
+                    type === 'error' ? 'bg-red-500' : 'bg-slate-400'
+                );
+            },
+
+            toast(message, type = 'info') {
+                const container = document.getElementById('toast-container');
+                const el = document.createElement('div');
+                const styles = {
+                    info: 'bg-slate-900/95 border-sky-500/40 text-sky-100',
+                    success: 'bg-slate-900/95 border-emerald-500/40 text-emerald-100',
+                    error: 'bg-slate-900/95 border-red-500/50 text-red-100',
+                    warning: 'bg-slate-900/95 border-amber-500/40 text-amber-100'
+                };
+                el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl text-sm font-medium backdrop-blur-md animate-pop-in ${styles[type] || styles.info}`;
+                el.textContent = message;
+                container.appendChild(el);
+                setTimeout(() => {
+                    el.style.opacity = '0';
+                    el.style.transition = 'opacity 0.25s ease';
+                    setTimeout(() => el.remove(), 250);
+                }, 3200);
+            },
+
+            generateRoomCode() {
+                const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                let code = '';
+                for (let i = 0; i < 5; i++) {
+                    code += chars.charAt(Math.floor(Math.random() * chars.length));
+                }
+                return code;
+            },
+
+            getSoundLabel(soundId) {
+                const s = SOUNDS.find(item => item.id === soundId);
+                return s ? s.label : '🔊 Buzzer';
+            },
+
+            /* ---------------------------------------------------
+             * 4. LOGICA HOST (Nodo centrale P2P)
+             * --------------------------------------------------- */
+            startHost() {
+                this.role = 'host';
+                this.roomCode = this.generateRoomCode();
+                this.state.locked = false;
+                this.state.firstBuzzTime = null;
+                this.state.players = {};
+                this.state.buzzes = [];
+                this.connections.clear();
+
+                this.showView('view-host');
+                document.getElementById('host-room-code').textContent = this.roomCode;
+                this.setConnectionStatus('connecting', 'Creazione stanza...');
+
+                // Genera URL con ?room=CODE e QR Code
+                const baseUrl = window.location.href.split('?')[0].split('#')[0];
+                const shareUrl = `${baseUrl}?room=${this.roomCode}`;
+                document.getElementById('host-share-url').textContent = shareUrl;
+                const qrContainer = document.getElementById('qrcode');
+                qrContainer.innerHTML = '';
+                if (typeof QRCode !== 'undefined') {
+                    new QRCode(qrContainer, {
+                        text: shareUrl,
+                        width: 168,
+                        height: 168,
+                        colorDark: '#0f172a',
+                        colorLight: '#ffffff',
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                }
+
+                // Crea Peer Host
+                this.peer = new Peer(PEER_PREFIX + this.roomCode);
+
+                this.peer.on('open', () => {
+                    this.setConnectionStatus('connected', `Host attivo • ${this.roomCode}`);
+                    this.toast(`Stanza ${this.roomCode} creata!`, 'success');
+                    this.renderHostUI();
+                });
+
+                this.peer.on('connection', (conn) => {
+                    this.connections.set(conn.peer, conn);
+
+                    conn.on('open', () => {
+                        conn.send({ type: 'STATE', payload: this.getPublicState() });
+                    });
+
+                    conn.on('data', (data) => this.hostHandleMessage(conn, data));
+
+                    conn.on('close', () => {
+                        this.connections.delete(conn.peer);
+                        if (this.state.players[conn.peer]) {
+                            const name = this.state.players[conn.peer].name;
+                            delete this.state.players[conn.peer];
+                            this.toast(`${name} si è disconnesso.`, 'info');
+                            this.broadcastState();
+                            this.renderHostUI();
+                        }
+                    });
+                });
+
+                this.peer.on('error', (err) => {
+                    console.error('PeerJS Host Error:', err);
+                    this.setConnectionStatus('error', 'Errore P2P');
+                    this.toast('Errore nella creazione della stanza. Riprova.', 'error');
+                });
+            },
+
+            getPublicState() {
+                return {
+                    locked: this.state.locked,
+                    players: Object.values(this.state.players),
+                    buzzes: this.state.buzzes
+                };
+            },
+
+            broadcastState(extra = {}) {
+                const msg = { type: 'STATE', payload: this.getPublicState(), ...extra };
+                this.connections.forEach((conn) => {
+                    if (conn.open) conn.send(msg);
+                });
+            },
+
+            hostHandleMessage(conn, data) {
+                if (!data || typeof data !== 'object') return;
+
+                if (data.type === 'JOIN_PLAYER') {
+                    const p = {
+                        id: conn.peer,
+                        name: String(data.name || 'Giocatore').slice(0, 22),
+                        color: data.color || COLORS[0],
+                        avatar: data.avatar || '⚡',
+                        sound: data.sound || SOUNDS[0].id
+                    };
+                    this.state.players[conn.peer] = p;
+                    this.toast(`${p.avatar} ${p.name} è entrato!`, 'success');
+                    this.broadcastState();
+                    this.renderHostUI();
+                }
+
+                if (data.type === 'JOIN_SPECTATOR') {
+                    conn.send({ type: 'STATE', payload: this.getPublicState() });
+                }
+
+                if (data.type === 'BUZZ') {
+                    if (this.state.locked) return;
+                    // Evita doppi buzz dallo stesso giocatore nello stesso turno
+                    if (this.state.buzzes.some(b => b.peerId === conn.peer)) return;
+
+                    const now = Date.now();
+                    if (this.state.firstBuzzTime === null) {
+                        this.state.firstBuzzTime = now;
+                    }
+                    const deltaMs = now - this.state.firstBuzzTime;
+
+                    const playerInfo = this.state.players[conn.peer] || {};
+                    const buzzEntry = {
+                        peerId: conn.peer,
+                        name: data.name || playerInfo.name || 'Giocatore',
+                        color: data.color || playerInfo.color || COLORS[0],
+                        avatar: data.avatar || playerInfo.avatar || '⚡',
+                        sound: data.sound || playerInfo.sound || SOUNDS[0].id,
+                        time: now,
+                        deltaMs
+                    };
+
+                    this.state.buzzes.push(buzzEntry);
+
+                    // Riproduce suono sull'Host se non in mute
+                    if (!this.hostMute) {
+                        soundEngine.play(buzzEntry.sound);
+                    }
+
+                    this.broadcastState({ newBuzz: buzzEntry });
+                    this.renderHostUI();
+                }
+            },
+
+            hostResetRound() {
+                this.state.buzzes = [];
+                this.state.firstBuzzTime = null;
+                this.state.locked = false;
+                this.broadcastState({ event: 'RESET' });
+                this.renderHostUI();
+                this.toast('Buzzer resettato! Via al nuovo round!', 'success');
+            },
+
+            hostToggleLock() {
+                this.state.locked = !this.state.locked;
+                this.broadcastState();
+                this.renderHostUI();
+            },
+
+            hostKickPlayer(peerId) {
+                const conn = this.connections.get(peerId);
+                if (conn) {
+                    try { conn.send({ type: 'KICKED' }); conn.close(); } catch {}
+                    this.connections.delete(peerId);
+                }
+                delete this.state.players[peerId];
+                this.state.buzzes = this.state.buzzes.filter(b => b.peerId !== peerId);
+                this.broadcastState();
+                this.renderHostUI();
+            },
+
+            toggleHostMute() {
+                this.hostMute = !this.hostMute;
+                document.getElementById('host-mute-icon').textContent = this.hostMute ? '🔇' : '🔊';
+                document.getElementById('host-mute-label').textContent = this.hostMute ? 'Audio OFF' : 'Audio ON';
+                if (!this.hostMute) soundEngine.ensureContext();
+            },
+
+            copyRoomLink() {
+                const url = document.getElementById('host-share-url').textContent;
+                const tmp = document.createElement('textarea');
+                tmp.value = url;
+                document.body.appendChild(tmp);
+                tmp.select();
+                document.execCommand('copy');
+                tmp.remove();
+                this.toast('Link stanza copiato negli appunti!', 'success');
+            },
+
+            renderHostUI() {
+                const locked = this.state.locked;
+                const statusPill = document.getElementById('host-status-pill');
+                const lockBtn = document.getElementById('btn-host-lock');
+                if (locked) {
+                    statusPill.textContent = '🔒 Buzzer Bloccato';
+                    statusPill.className = 'px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-red-500/15 text-red-300 border border-red-500/30';
+                    lockBtn.textContent = '🔓 Sblocca Buzzer';
+                } else {
+                    statusPill.textContent = '🟢 Buzzer Aperto';
+                    statusPill.className = 'px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+                    lockBtn.textContent = '🔒 Blocca Buzzer';
+                }
+
+                // Render Winner Card + List
+                this.renderLeaderboard('host-winner-card', 'host-buzz-list', 'host-buzz-count', this.state.buzzes);
+
+                // Lista Giocatori Connessi
+                const players = Object.values(this.state.players);
+                document.getElementById('host-player-count').textContent = players.length;
+                const pList = document.getElementById('host-players-list');
+                if (players.length === 0) {
+                    pList.innerHTML = `<p class="text-xs text-slate-500 text-center py-4">In attesa di giocatori...</p>`;
+                } else {
+                    pList.innerHTML = players.map(p => `
+                        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="w-8 h-8 rounded-lg flex items-center justify-center text-base flex-shrink-0" style="background:${p.color.hex}33; border:1px solid ${p.color.hex}66">${p.avatar}</span>
+                                <div class="min-w-0">
+                                    <p class="text-sm font-semibold text-white truncate">${this.escapeHtml(p.name)}</p>
+                                    <p class="text-[11px] text-slate-400 truncate">${this.getSoundLabel(p.sound)}</p>
+                                </div>
+                            </div>
+                            <button onclick="app.hostKickPlayer('${p.id}')" title="Rimuovi giocatore" class="text-slate-500 hover:text-red-400 p-1.5 rounded-lg hover:bg-red-500/10 transition text-xs">
+                                ✕
+                            </button>
+                        </div>
+                    `).join('');
+                }
+            },
+
+            /* ---------------------------------------------------
+             * 5. LOGICA GIOCATORE
+             * --------------------------------------------------- */
+            joinAsPlayer(e) {
+                e.preventDefault();
+                const code = document.getElementById('player-room-code').value.trim().toUpperCase();
+                const name = document.getElementById('player-name').value.trim();
+                const sound = document.getElementById('player-sound').value;
+
+                if (!code || !name) {
+                    this.toast('Inserisci codice stanza e nome squadra!', 'warning');
+                    return;
+                }
+
+                soundEngine.ensureContext();
+                this.role = 'player';
+                this.roomCode = code;
+                this.state.me.name = name;
+                this.state.me.sound = sound;
+
+                this.setConnectionStatus('connecting', 'Connessione...');
+                this.connectToHost(code, () => {
+                    this.hostConn.send({
+                        type: 'JOIN_PLAYER',
+                        name: this.state.me.name,
+                        color: this.state.me.color,
+                        avatar: this.state.me.avatar,
+                        sound: this.state.me.sound
+                    });
+
+                    // Configura UI Giocatore
+                    document.getElementById('player-badge-name').textContent = this.state.me.name;
+                    document.getElementById('player-badge-room').textContent = this.roomCode;
+                    const avEl = document.getElementById('player-badge-avatar');
+                    avEl.textContent = this.state.me.avatar;
+                    avEl.style.background = this.state.me.color.hex + '33';
+                    avEl.style.border = `1px solid ${this.state.me.color.hex}`;
+
+                    const btn = document.getElementById('big-buzzer-btn');
+                    btn.style.setProperty('--btn-light', this.state.me.color.light);
+                    btn.style.setProperty('--btn-dark', this.state.me.color.dark);
+                    btn.style.setProperty('--btn-shadow', this.state.me.color.shadow);
+                    document.getElementById('buzzer-btn-emoji').textContent = this.state.me.avatar;
+                    document.getElementById('player-sound-label').textContent = `Suono: ${this.getSoundLabel(this.state.me.sound)}`;
+
+                    this.showView('view-player');
+                    this.toast('Connesso alla stanza!', 'success');
+                });
+            },
+
+            /* ---------------------------------------------------
+             * 6. LOGICA SPETTATORE
+             * --------------------------------------------------- */
+            joinAsSpectator(e) {
+                e.preventDefault();
+                const code = document.getElementById('spectator-room-code').value.trim().toUpperCase();
+                if (!code) return;
+
+                this.role = 'spectator';
+                this.roomCode = code;
+                this.setConnectionStatus('connecting', 'Connessione...');
+
+                this.connectToHost(code, () => {
+                    this.hostConn.send({ type: 'JOIN_SPECTATOR' });
+                    document.getElementById('spectator-badge-room').textContent = this.roomCode;
+                    this.showView('view-spectator');
+                    this.toast('Stai guardando la stanza in diretta!', 'success');
+                });
+            },
+
+            /* Connessione P2P condivisa per Giocatore & Spettatore */
+            connectToHost(roomCode, onConnected) {
+                if (this.peer) {
+                    try { this.peer.destroy(); } catch {}
+                }
+                this.peer = new Peer();
+
+                this.peer.on('open', () => {
+                    this.hostConn = this.peer.connect(PEER_PREFIX + roomCode, { reliable: true });
+
+                    this.hostConn.on('open', () => {
+                        this.setConnectionStatus('connected', `Connesso • ${roomCode}`);
+                        onConnected();
+                    });
+
+                    this.hostConn.on('data', (msg) => {
+                        if (msg.type === 'STATE') {
+                            this.state.locked = msg.payload.locked;
+                            this.state.buzzes = msg.payload.buzzes || [];
+                            if (this.role === 'player') this.renderPlayerUI();
+                            if (this.role === 'spectator') this.renderSpectatorUI();
+                        }
+                        if (msg.type === 'KICKED') {
+                            this.toast('Sei stato rimosso dall\'Host.', 'warning');
+                            this.goHome();
+                        }
+                    });
+
+                    this.hostConn.on('close', () => {
+                        this.setConnectionStatus('error', 'Disconnesso');
+                        this.toast('Connessione con l\'Host chiusa.', 'error');
+                    });
+
+                    this.hostConn.on('error', () => {
+                        this.setConnectionStatus('error', 'Errore');
+                        this.toast('Impossibile collegarsi. Controlla il codice stanza.', 'error');
+                    });
+                });
+
+                this.peer.on('error', () => {
+                    this.setConnectionStatus('error', 'Stanza non trovata');
+                    this.toast('Codice stanza non valido o Host offline.', 'error');
+                });
+            },
+
+            /* Gestione touch ultra-rapida sul grande Buzzer */
+            bindBuzzerEvents() {
+                const btn = document.getElementById('big-buzzer-btn');
+                const trigger = (ev) => {
+                    if (ev.cancelable) ev.preventDefault();
+                    if (btn.disabled) return;
+                    this.sendBuzz();
+                };
+                btn.addEventListener('pointerdown', trigger);
+            },
+
+            sendBuzz() {
+                if (this.role !== 'player' || !this.hostConn || !this.hostConn.open) return;
+                if (this.state.locked) return;
+                if (this.state.buzzes.some(b => b.peerId === this.peer.id)) return;
+
+                // Feedback audio e vibrazione immediata sul telefono
+                soundEngine.play(this.state.me.sound);
+                if (navigator.vibrate) navigator.vibrate(60);
+
+                this.hostConn.send({
+                    type: 'BUZZ',
+                    name: this.state.me.name,
+                    color: this.state.me.color,
+                    avatar: this.state.me.avatar,
+                    sound: this.state.me.sound
+                });
+            },
+
+            renderPlayerUI() {
+                const btn = document.getElementById('big-buzzer-btn');
+                const banner = document.getElementById('player-status-banner');
+                const label = document.getElementById('buzzer-btn-label');
+
+                const myIndex = this.state.buzzes.findIndex(b => b.peerId === this.peer?.id);
+                const hasBuzzed = myIndex !== -1;
+
+                if (hasBuzzed) {
+                    const me = this.state.buzzes[myIndex];
+                    const pos = myIndex + 1;
+                    const delta = pos === 1 ? 'PRIMO!' : `+${(me.deltaMs / 1000).toFixed(2)}s`;
+                    btn.disabled = true;
+                    label.textContent = `#${pos}`;
+                    banner.textContent = pos === 1 ? '🥇 PRIMO! Prenotato per primo!' : `Prenotato! Posizione: #${pos} (${delta})`;
+                    banner.className = pos === 1
+                        ? 'mb-6 px-5 py-2.5 rounded-2xl text-sm font-extrabold border bg-amber-400/20 text-amber-300 border-amber-400/50 animate-glow-gold'
+                        : 'mb-6 px-5 py-2.5 rounded-2xl text-sm font-bold border bg-sky-500/20 text-sky-200 border-sky-400/40';
+                } else if (this.state.locked) {
+                    btn.disabled = true;
+                    label.textContent = 'BLOCCATO';
+                    banner.textContent = '🔒 Buzzer bloccato dall\'Host';
+                    banner.className = 'mb-6 px-5 py-2.5 rounded-2xl text-sm font-bold border bg-red-500/15 text-red-300 border-red-500/30';
+                } else {
+                    btn.disabled = false;
+                    label.textContent = 'BUZZ!';
+                    banner.textContent = '🟢 Pronto! Tocca per prenotarti';
+                    banner.className = 'mb-6 px-5 py-2.5 rounded-2xl text-sm font-bold border bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+                }
+
+                // Mini classifica
+                document.getElementById('player-round-count').textContent = `${this.state.buzzes.length} prenotati`;
+                const list = document.getElementById('player-buzz-list');
+                if (this.state.buzzes.length === 0) {
+                    list.innerHTML = `<p class="text-xs text-slate-500 text-center py-2">Nessuno si è ancora prenotato.</p>`;
+                } else {
+                    list.innerHTML = this.state.buzzes.map((b, i) => `
+                        <div class="flex items-center justify-between px-3 py-2 rounded-xl text-xs ${i === 0 ? 'bg-amber-400/15 border border-amber-400/40 text-amber-200 font-bold' : 'bg-slate-900/70 border border-slate-800 text-slate-200'}">
+                            <span class="truncate">#${i + 1} ${b.avatar} ${this.escapeHtml(b.name)}</span>
+                            <span class="font-mono ml-2">${i === 0 ? 'PRIMO' : '+' + (b.deltaMs / 1000).toFixed(2) + 's'}</span>
+                        </div>
+                    `).join('');
+                }
+            },
+
+            renderSpectatorUI() {
+                const pill = document.getElementById('spectator-status-pill');
+                if (this.state.locked) {
+                    pill.textContent = '🔒 Bloccato';
+                    pill.className = 'px-3 py-1 rounded-full text-xs font-bold uppercase bg-red-500/15 text-red-300 border border-red-500/30';
+                } else {
+                    pill.textContent = '🟢 Buzzer Aperto';
+                    pill.className = 'px-3 py-1 rounded-full text-xs font-bold uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+                }
+                this.renderLeaderboard('spectator-winner-card', 'spectator-buzz-list', 'spectator-buzz-count', this.state.buzzes);
+            },
+
+            renderLeaderboard(winnerCardId, listId, countId, buzzes) {
+                const winnerCard = document.getElementById(winnerCardId);
+                const listEl = document.getElementById(listId);
+                document.getElementById(countId).textContent = `${buzzes.length} prenotati`;
+
+                if (buzzes.length === 0) {
+                    winnerCard.className = 'glass-panel rounded-3xl p-6 sm:p-8 text-center transition-all min-h-[190px] flex flex-col items-center justify-center';
+                    winnerCard.innerHTML = `
+                        <div class="text-4xl mb-2 opacity-60">⏳</div>
+                        <h3 class="font-display text-2xl font-bold text-slate-300">In attesa della prima prenotazione...</h3>
+                        <p class="text-sm text-slate-500 mt-1">Il primo a premere il buzzer apparirà qui!</p>
+                    `;
+                    listEl.innerHTML = `<p class="text-sm text-slate-500 text-center py-6">Nessun giocatore si è ancora prenotato in questo round.</p>`;
+                    return;
+                }
+
+                const first = buzzes[0];
+                winnerCard.className = 'rounded-3xl p-6 sm:p-8 text-center transition-all min-h-[190px] flex flex-col items-center justify-center border-2 border-amber-400 animate-glow-gold animate-flash-bg';
+                winnerCard.style.background = `radial-gradient(circle at center, ${first.color.hex}33 0%, rgba(15,23,42,0.92) 70%)`;
+                winnerCard.innerHTML = `
+                    <span class="px-3.5 py-1 rounded-full text-xs font-extrabold tracking-widest uppercase bg-amber-400 text-slate-950 mb-3 shadow-lg">
+                        🥇 PRIMO!
+                    </span>
+                    <div class="text-5xl mb-2 animate-pop-in">${first.avatar}</div>
+                    <h3 class="font-display text-3xl sm:text-5xl font-extrabold text-white tracking-tight animate-pop-in">
+                        ${this.escapeHtml(first.name)}
+                    </h3>
+                    <p class="text-sm text-amber-200/90 mt-2 font-medium">${this.getSoundLabel(first.sound)}</p>
+                `;
+
+                listEl.innerHTML = buzzes.map((b, i) => `
+                    <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl border animate-pop-in ${i === 0 ? 'bg-amber-400/10 border-amber-400/50' : 'bg-slate-900/75 border-slate-800'}">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="font-display font-extrabold text-lg w-8 text-center ${i === 0 ? 'text-amber-400' : 'text-slate-400'}">#${i + 1}</span>
+                            <span class="w-10 h-10 rounded-xl flex items-center justify-center text-xl flex-shrink-0" style="background:${b.color.hex}33; border:1px solid ${b.color.hex}">${b.avatar}</span>
+                            <div class="min-w-0">
+                                <p class="font-bold text-white truncate text-base">${this.escapeHtml(b.name)}</p>
+                                <p class="text-xs text-slate-400 truncate">${this.getSoundLabel(b.sound)}</p>
+                            </div>
+                        </div>
+                        <span class="font-mono text-sm font-bold px-3 py-1 rounded-lg ${i === 0 ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-sky-300'}">
+                            ${i === 0 ? '0.00s' : '+' + (b.deltaMs / 1000).toFixed(2) + 's'}
+                        </span>
+                    </div>
+                `).join('');
+            },
+
+            escapeHtml(str) {
+                return String(str).replace(/[&<>"']/g, m => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                })[m]);
+            }
+        };
+
+        window.addEventListener('DOMContentLoaded', () => app.init());
+    </script>
+</body>
+</html>
