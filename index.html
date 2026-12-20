@@ -365,6 +365,17 @@
 
                 <!-- Controlli Regia -->
                 <div class="flex flex-wrap items-center gap-2">
+                    <!-- Slider Volume Master 100% + Test Audio -->
+                    <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700">
+                        <span class="text-xs font-bold text-slate-300 whitespace-nowrap">🔊 Vol:</span>
+                        <input id="host-volume-slider" type="range" min="0" max="100" value="100"
+                            oninput="app.setMasterVolume(this.value)"
+                            class="w-20 sm:w-24 accent-amber-400 cursor-pointer">
+                        <span id="host-volume-value" class="text-xs font-mono font-bold text-amber-400 w-9 text-right">100%</span>
+                    </div>
+                    <button onclick="soundEngine.unlockAndTest()" title="Sblocca autoplay audio nel browser e testa il volume" class="px-3.5 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-300 font-semibold text-sm flex items-center gap-1.5 transition active:scale-95">
+                        <span>▶️</span> <span>Test Audio</span>
+                    </button>
                     <button id="btn-host-mute" onclick="app.toggleHostMute()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-semibold text-sm flex items-center gap-1.5 transition active:scale-95">
                         <span id="host-mute-icon">🔊</span> <span id="host-mute-label">Audio ON</span>
                     </button>
@@ -518,21 +529,102 @@
     <!-- ============================================== -->
     <script>
         /* -------------------------------------------------------
-         * 1. COSTANTI & CATALOGO SUONI / COLORI / AVATAR
+         * 1. COSTANTI & CATALOGO SUONI REALI (MP3/WAV) / COLORI / AVATAR
          * ------------------------------------------------------- */
         const SOUNDS = [
-            // Classici
-            { id: 'quiz_bell',   group: 'Classici',    label: '🔔 Campanello Quiz' },
-            { id: 'error_buzz',  group: 'Classici',    label: '❌ Buzzer Errore (Bzzzt!)' },
-            { id: 'airhorn',     group: 'Classici',    label: '📯 Tromba / Airhorn' },
-            { id: 'ding_dong',   group: 'Classici',    label: '🎵 Ding-Dong' },
-            // Divertenti
-            { id: 'duck',        group: 'Divertenti',  label: '🦆 Paperella / Squeak' },
-            { id: 'laser',       group: 'Divertenti',  label: '🔫 Laser Sci-Fi' },
-            { id: 'boing',       group: 'Divertenti',  label: '🌀 Molla / Boing' },
-            { id: 'clown',       group: 'Divertenti',  label: '🤡 Clacson Clown' },
-            { id: 'ufo',         group: 'Divertenti',  label: '🛸 UFO / Alieno' },
-            { id: 'tada',        group: 'Divertenti',  label: '🎉 Tada! / Fanfara' },
+            // Sirene e Allarmi
+            {
+                id: 'police_siren',
+                group: 'Sirene e Allarmi',
+                label: '🚨 Sirena della Polizia',
+                urls: [
+                    'https://cdn.pixabay.com/download/audio/2022/03/10/audio_78390a3204.mp3?filename=police-siren-99029.mp3',
+                    'https://assets.mixkit.co/active_storage/sfx/1642/1642-preview.mp3'
+                ]
+            },
+            {
+                id: 'air_raid_siren',
+                group: 'Sirene e Allarmi',
+                label: '☢️ Sirena Anti-Aerea / Allarme Rosso',
+                urls: [
+                    'https://cdn.pixabay.com/download/audio/2021/08/09/audio_88447e769f.mp3?filename=alert-alarm-sound-effect-14957.mp3',
+                    'https://assets.mixkit.co/active_storage/sfx/996/996-preview.mp3'
+                ]
+            },
+            {
+                id: 'fire_siren',
+                group: 'Sirene e Allarmi',
+                label: '🚒 Sirena Pompieri',
+                urls: [
+                    'https://assets.mixkit.co/active_storage/sfx/1643/1643-preview.mp3',
+                    'https://cdn.pixabay.com/download/audio/2022/03/15/audio_c8c8a73467.mp3?filename=fire-truck-siren-100253.mp3'
+                ]
+            },
+            // Campane e Percussioni
+            {
+                id: 'boxing_bell',
+                group: 'Campane e Gong',
+                label: '🥊 Campana da Boxe (Ding Ding!)',
+                urls: [
+                    'https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3',
+                    'https://cdn.pixabay.com/download/audio/2022/03/10/audio_270f49b83b.mp3?filename=boxing-bell-98431.mp3'
+                ]
+            },
+            {
+                id: 'hotel_bell',
+                group: 'Campane e Gong',
+                label: '🛎️ Campana / Campanello Hotel Forte',
+                urls: [
+                    'https://assets.mixkit.co/active_storage/sfx/588/588-preview.mp3',
+                    'https://cdn.pixabay.com/download/audio/2021/08/04/audio_0625c1539c.mp3?filename=service-bell-ring-14610.mp3'
+                ]
+            },
+            {
+                id: 'bike_alarm_bell',
+                group: 'Campane e Gong',
+                label: '⏰ Campanello Bici / Sveglia Meccanica',
+                urls: [
+                    'https://assets.mixkit.co/active_storage/sfx/995/995-preview.mp3',
+                    'https://cdn.pixabay.com/download/audio/2022/03/15/audio_95b1309f09.mp3?filename=bicycle-bell-101053.mp3'
+                ]
+            },
+            {
+                id: 'chinese_gong',
+                group: 'Campane e Gong',
+                label: '🥁 Gong Cinese Gigante',
+                urls: [
+                    'https://assets.mixkit.co/active_storage/sfx/2870/2870-preview.mp3',
+                    'https://cdn.pixabay.com/download/audio/2022/03/24/audio_39e6a8a5e8.mp3?filename=chinese-gong-102652.mp3'
+                ]
+            },
+            // Trombe, Clacson e Fischietto
+            {
+                id: 'truck_horn',
+                group: 'Trombe e Fischietto',
+                label: '🚢 Clacson da Camion / Nave',
+                urls: [
+                    'https://assets.mixkit.co/active_storage/sfx/1638/1638-preview.mp3',
+                    'https://cdn.pixabay.com/download/audio/2022/03/10/audio_5a7f6c1a2a.mp3?filename=truck-horn-98952.mp3'
+                ]
+            },
+            {
+                id: 'stadium_airhorn',
+                group: 'Trombe e Fischietto',
+                label: '📯 Tromba da Stadio (Airhorn DJ)',
+                urls: [
+                    'https://assets.mixkit.co/active_storage/sfx/2264/2264-preview.mp3',
+                    'https://cdn.pixabay.com/download/audio/2022/03/10/audio_3a98a22f3c.mp3?filename=air-horn-club-sample-99028.mp3'
+                ]
+            },
+            {
+                id: 'referee_whistle',
+                group: 'Trombe e Fischietto',
+                label: '🪈 Fischietto da Arbitro Potente',
+                urls: [
+                    'https://assets.mixkit.co/active_storage/sfx/615/615-preview.mp3',
+                    'https://cdn.pixabay.com/download/audio/2022/03/15/audio_40a1d6f893.mp3?filename=referee-whistle-101138.mp3'
+                ]
+            }
         ];
 
         const COLORS = [
@@ -549,193 +641,99 @@
         const PEER_PREFIX = 'buzzarena-p2p-';
 
         /* -------------------------------------------------------
-         * 2. MOTORE AUDIO WEB AUDIO API (100% Sintetizzato)
+         * 2. MOTORE AUDIO HTML5 REAL FILE (MP3/WAV) CON VOLUME MASTER
          * ------------------------------------------------------- */
         const soundEngine = {
-            ctx: null,
-            ensureContext() {
-                if (!this.ctx) {
-                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                    if (AudioCtx) this.ctx = new AudioCtx();
-                }
-                if (this.ctx && this.ctx.state === 'suspended') {
-                    this.ctx.resume().catch(() => {});
-                }
-                return this.ctx;
-            },
-            play(soundId) {
-                try {
-                    const ctx = this.ensureContext();
-                    if (!ctx) return;
-                    const now = ctx.currentTime;
+            masterVolume: 1.0, // 100% di default
+            cache: new Map(),  // soundId -> HTMLAudioElement precaricato
+            activeAudio: null,
 
-                    switch (soundId) {
-                        case 'quiz_bell': {
-                            // Campanello brillante metallico
-                            [1046.5, 2093, 3136].forEach((freq, i) => {
-                                const osc = ctx.createOscillator();
-                                const gain = ctx.createGain();
-                                osc.type = i === 0 ? 'sine' : 'triangle';
-                                osc.frequency.setValueAtTime(freq, now);
-                                gain.gain.setValueAtTime(i === 0 ? 0.45 : 0.15, now);
-                                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.9 - i * 0.15);
-                                osc.connect(gain); gain.connect(ctx.destination);
-                                osc.start(now); osc.stop(now + 1.0);
-                            });
-                            break;
-                        }
-                        case 'error_buzz': {
-                            // Doppio buzzer a dente di sega
-                            [145, 138].forEach((freq) => {
-                                const osc = ctx.createOscillator();
-                                const gain = ctx.createGain();
-                                osc.type = 'sawtooth';
-                                osc.frequency.setValueAtTime(freq, now);
-                                gain.gain.setValueAtTime(0.28, now);
-                                gain.gain.setValueAtTime(0.28, now + 0.45);
-                                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-                                osc.connect(gain); gain.connect(ctx.destination);
-                                osc.start(now); osc.stop(now + 0.62);
-                            });
-                            break;
-                        }
-                        case 'airhorn': {
-                            // Tromba da stadio multi-oscillatore
-                            [440, 443, 554, 659].forEach((freq) => {
-                                const osc = ctx.createOscillator();
-                                const gain = ctx.createGain();
-                                osc.type = 'sawtooth';
-                                osc.frequency.setValueAtTime(freq, now);
-                                gain.gain.setValueAtTime(0.14, now);
-                                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
-                                osc.connect(gain); gain.connect(ctx.destination);
-                                osc.start(now); osc.stop(now + 0.8);
-                            });
-                            break;
-                        }
-                        case 'ding_dong': {
-                            // Due note classiche
-                            const playTone = (freq, start, dur) => {
-                                const osc = ctx.createOscillator();
-                                const gain = ctx.createGain();
-                                osc.type = 'sine';
-                                osc.frequency.setValueAtTime(freq, start);
-                                gain.gain.setValueAtTime(0.4, start);
-                                gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
-                                osc.connect(gain); gain.connect(ctx.destination);
-                                osc.start(start); osc.stop(start + dur);
-                            };
-                            playTone(659.25, now, 0.45);
-                            playTone(523.25, now + 0.28, 0.65);
-                            break;
-                        }
-                        case 'duck': {
-                            // Paperella squeak comica
-                            const osc = ctx.createOscillator();
-                            const gain = ctx.createGain();
-                            osc.type = 'sawtooth';
-                            osc.frequency.setValueAtTime(520, now);
-                            osc.frequency.exponentialRampToValueAtTime(980, now + 0.08);
-                            osc.frequency.exponentialRampToValueAtTime(420, now + 0.22);
-                            const filter = ctx.createBiquadFilter();
-                            filter.type = 'bandpass';
-                            filter.frequency.setValueAtTime(1100, now);
-                            filter.Q.value = 3;
-                            gain.gain.setValueAtTime(0.35, now);
-                            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
-                            osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
-                            osc.start(now); osc.stop(now + 0.28);
-                            break;
-                        }
-                        case 'laser': {
-                            // Laser sci-fi discendente
-                            const osc = ctx.createOscillator();
-                            const gain = ctx.createGain();
-                            osc.type = 'sawtooth';
-                            osc.frequency.setValueAtTime(1600, now);
-                            osc.frequency.exponentialRampToValueAtTime(140, now + 0.35);
-                            gain.gain.setValueAtTime(0.3, now);
-                            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
-                            osc.connect(gain); gain.connect(ctx.destination);
-                            osc.start(now); osc.stop(now + 0.4);
-                            break;
-                        }
-                        case 'boing': {
-                            // Molla elastica
-                            const osc = ctx.createOscillator();
-                            const lfo = ctx.createOscillator();
-                            const lfoGain = ctx.createGain();
-                            const gain = ctx.createGain();
-                            osc.type = 'sine';
-                            osc.frequency.setValueAtTime(180, now);
-                            osc.frequency.exponentialRampToValueAtTime(520, now + 0.45);
-                            lfo.frequency.setValueAtTime(16, now);
-                            lfoGain.gain.setValueAtTime(90, now);
-                            lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
-                            gain.gain.setValueAtTime(0.4, now);
-                            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-                            osc.connect(gain); gain.connect(ctx.destination);
-                            osc.start(now); lfo.start(now);
-                            osc.stop(now + 0.62); lfo.stop(now + 0.62);
-                            break;
-                        }
-                        case 'clown': {
-                            // Doppio honk clown
-                            const honk = (start) => {
-                                const osc = ctx.createOscillator();
-                                const filter = ctx.createBiquadFilter();
-                                const gain = ctx.createGain();
-                                osc.type = 'square';
-                                osc.frequency.setValueAtTime(340, start);
-                                osc.frequency.linearRampToValueAtTime(390, start + 0.14);
-                                filter.type = 'bandpass';
-                                filter.frequency.value = 800;
-                                gain.gain.setValueAtTime(0.28, start);
-                                gain.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
-                                osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
-                                osc.start(start); osc.stop(start + 0.2);
-                            };
-                            honk(now);
-                            honk(now + 0.22);
-                            break;
-                        }
-                        case 'ufo': {
-                            // UFO / Alieno vibrante
-                            const osc = ctx.createOscillator();
-                            const lfo = ctx.createOscillator();
-                            const lfoGain = ctx.createGain();
-                            const gain = ctx.createGain();
-                            osc.type = 'sine';
-                            osc.frequency.setValueAtTime(600, now);
-                            osc.frequency.linearRampToValueAtTime(1150, now + 0.6);
-                            lfo.frequency.setValueAtTime(12, now);
-                            lfoGain.gain.setValueAtTime(140, now);
-                            lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
-                            gain.gain.setValueAtTime(0.28, now);
-                            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
-                            osc.connect(gain); gain.connect(ctx.destination);
-                            osc.start(now); lfo.start(now);
-                            osc.stop(now + 0.68); lfo.stop(now + 0.68);
-                            break;
-                        }
-                        case 'tada': {
-                            // Fanfara Tada!
-                            [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
-                                const osc = ctx.createOscillator();
-                                const gain = ctx.createGain();
-                                osc.type = 'triangle';
-                                const start = now + i * 0.08;
-                                osc.frequency.setValueAtTime(freq, start);
-                                gain.gain.setValueAtTime(0.32, start);
-                                gain.gain.exponentialRampToValueAtTime(0.001, start + 0.55);
-                                osc.connect(gain); gain.connect(ctx.destination);
-                                osc.start(start); osc.stop(start + 0.6);
-                            });
-                            break;
-                        }
+            preloadAll() {
+                SOUNDS.forEach((sound) => {
+                    if (!this.cache.has(sound.id) && sound.urls && sound.urls.length > 0) {
+                        const audio = new Audio();
+                        audio.preload = 'auto';
+                        audio.crossOrigin = 'anonymous';
+                        audio.src = sound.urls[0];
+                        audio.volume = this.masterVolume;
+                        this.cache.set(sound.id, audio);
+                    }
+                });
+            },
+
+            ensureContext() {
+                // Mantiene compatibilità con le chiamate esistenti e precarica i file reali
+                if (this.cache.size === 0) {
+                    this.preloadAll();
+                }
+            },
+
+            setVolume(percent) {
+                const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
+                this.masterVolume = clamped / 100;
+                if (this.activeAudio) {
+                    this.activeAudio.volume = this.masterVolume;
+                }
+                this.cache.forEach((audio) => {
+                    audio.volume = this.masterVolume;
+                });
+            },
+
+            unlockAndTest() {
+                this.preloadAll();
+                this.play('boxing_bell');
+                app.toast('Audio sbloccato! Test volume al ' + Math.round(this.masterVolume * 100) + '%', 'success');
+            },
+
+            stopCurrent() {
+                if (this.activeAudio) {
+                    try {
+                        this.activeAudio.pause();
+                        this.activeAudio.currentTime = 0;
+                    } catch {}
+                    this.activeAudio = null;
+                }
+            },
+
+            play(soundId, urlIndex = 0) {
+                const sound = SOUNDS.find(s => s.id === soundId) || SOUNDS[0];
+                if (!sound || !sound.urls || urlIndex >= sound.urls.length) {
+                    console.warn('Tutti gli URL audio per', soundId, 'non sono disponibili.');
+                    app.toast('Audio non caricabile: verifica la connessione internet.', 'warning');
+                    return;
+                }
+
+                this.stopCurrent();
+
+                try {
+                    const url = sound.urls[urlIndex];
+                    const audio = new Audio(url);
+                    audio.crossOrigin = 'anonymous';
+                    audio.volume = this.masterVolume;
+                    this.activeAudio = audio;
+
+                    audio.onerror = () => {
+                        // Fallback automatico al secondo URL pubblico reale
+                        console.warn(`Fallback audio per ${soundId}, provo URL #${urlIndex + 2}`);
+                        this.play(soundId, urlIndex + 1);
+                    };
+
+                    const playPromise = audio.play();
+                    if (playPromise && typeof playPromise.catch === 'function') {
+                        playPromise.catch((err) => {
+                            console.warn('Riproduzione bloccata dal browser o errore rete:', err);
+                            if (err.name === 'NotAllowedError') {
+                                app.toast('Clicca "Test Audio" per sbloccare l\'audio nel browser!', 'warning');
+                            } else if (urlIndex + 1 < sound.urls.length) {
+                                this.play(soundId, urlIndex + 1);
+                            }
+                        });
                     }
                 } catch (e) {
-                    console.warn('Errore Audio API:', e);
+                    console.warn('Errore riproduzione file audio:', e);
+                    if (urlIndex + 1 < sound.urls.length) {
+                        this.play(soundId, urlIndex + 1);
+                    }
                 }
             }
         };
@@ -769,6 +767,7 @@
                 this.renderPickers();
                 this.renderHomeSoundPreview();
                 this.bindBuzzerEvents();
+                soundEngine.preloadAll();
 
                 // Precompila codice stanza se presente in URL (?room=XXXX)
                 const params = new URLSearchParams(window.location.search);
@@ -803,14 +802,18 @@
 
                 // Sound select
                 const soundSel = document.getElementById('player-sound');
-                const classici = SOUNDS.filter(s => s.group === 'Classici');
-                const divertenti = SOUNDS.filter(s => s.group === 'Divertenti');
+                const sirene = SOUNDS.filter(s => s.group === 'Sirene e Allarmi');
+                const campane = SOUNDS.filter(s => s.group === 'Campane e Gong');
+                const trombe = SOUNDS.filter(s => s.group === 'Trombe e Fischietto');
                 soundSel.innerHTML = `
-                    <optgroup label="Suoni Classici">
-                        ${classici.map(s => `<option value="${s.id}">${s.label}</option>`).join('')}
+                    <optgroup label="Sirene e Allarmi">
+                        ${sirene.map(s => `<option value="${s.id}">${s.label}</option>`).join('')}
                     </optgroup>
-                    <optgroup label="Suoni Divertenti">
-                        ${divertenti.map(s => `<option value="${s.id}">${s.label}</option>`).join('')}
+                    <optgroup label="Campane e Gong">
+                        ${campane.map(s => `<option value="${s.id}">${s.label}</option>`).join('')}
+                    </optgroup>
+                    <optgroup label="Trombe e Fischietto">
+                        ${trombe.map(s => `<option value="${s.id}">${s.label}</option>`).join('')}
                     </optgroup>
                 `;
             },
@@ -1076,7 +1079,18 @@
                 this.hostMute = !this.hostMute;
                 document.getElementById('host-mute-icon').textContent = this.hostMute ? '🔇' : '🔊';
                 document.getElementById('host-mute-label').textContent = this.hostMute ? 'Audio OFF' : 'Audio ON';
-                if (!this.hostMute) soundEngine.ensureContext();
+                if (this.hostMute) {
+                    soundEngine.stopCurrent();
+                } else {
+                    soundEngine.ensureContext();
+                }
+            },
+
+            setMasterVolume(val) {
+                const v = Math.max(0, Math.min(100, Number(val) || 0));
+                soundEngine.setVolume(v);
+                const label = document.getElementById('host-volume-value');
+                if (label) label.textContent = `${v}%`;
             },
 
             copyRoomLink() {
